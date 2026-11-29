@@ -215,6 +215,12 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
                 range_offset_km: (median(run.iter().map(|f| f.pr_km).collect()) * 10.0).round() / 10.0,
                 cn0: if cn0.is_empty() { 0.0 } else { median(cn0) },
                 real_elevation_deg: (median(run.iter().map(|f| f.el).collect()) * 10.0).round() / 10.0,
+                points: run.iter().map(|f| DopplerPoint {
+                    time: f.iso.clone(),
+                    cn0: f.cn0.unwrap_or(0.0),
+                    offset_hz: f.hz.round(),
+                    range_offset_km: (f.pr_km * 10.0).round() / 10.0,
+                }).collect(),
             });
         }
     }
@@ -306,6 +312,9 @@ mod tests {
         assert_eq!((s.satellite.as_str(), s.epochs, s.max_offset_hz), ("G07", 4, 300.0));
         assert!((s.range_offset_km - 200.0).abs() < 1.0, "{}", s.range_offset_km);
         assert!(s.real_elevation_deg > 60.0 && s.cn0 == 45.0);
+        assert_eq!(s.points.len(), 4);
+        assert!(s.points.iter().all(|p| p.cn0 == 45.0 && p.offset_hz == 300.0 && (p.range_offset_km - 200.0).abs() < 1.0));
+        assert!(s.points.windows(2).all(|w| w[0].time < w[1].time) && s.points[0].time == s.start);
         assert!(d.spread_p95_hz < 0.01, "genuine spread {}", d.spread_p95_hz);
         assert!(d.verdict.starts_with("Non-authentic signals: 4 observations in 1 spell (G07)"), "{}", d.verdict);
     }

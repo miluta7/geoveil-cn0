@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.4.7] — 2026-11-30
+
+### Added
+- Every flagged epoch of a Doppler spell: `DopplerSpell.points` (time, C/N0, Doppler and pseudorange
+  offsets), in Python `result.doppler_points`. A counterfeit's C/N0 can now be plotted epoch by epoch; the
+  per-satellite C/N0 series leaves these signals out when their real satellite is below the elevation mask.
+
 ## [0.4.6] — 2026-11-29
 
 From the 2026 time-purity study (EuroVeil), which ran this test over 28,118 station-days.

@@ -475,6 +475,20 @@ pub struct DopplerSpell {
     pub cn0: f64,
     /// Median elevation of the real satellite, degrees
     pub real_elevation_deg: f64,
+    /// Every flagged epoch of the spell, in time order
+    pub points: Vec<DopplerPoint>,
+}
+
+/// One flagged epoch of a spell
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DopplerPoint {
+    pub time: String,
+    /// C/N0 of the flagged signal, dB-Hz (0 if none recorded)
+    pub cn0: f64,
+    /// Doppler offset from the real satellite, epoch median removed, Hz
+    pub offset_hz: f64,
+    /// Pseudorange offset from the real satellite, epoch median removed, km
+    pub range_offset_km: f64,
 }
 
 /// Plausibility of the epoch times. A receiver that follows a false time source, or

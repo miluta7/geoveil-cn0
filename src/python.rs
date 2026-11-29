@@ -476,6 +476,22 @@ impl PyAnalysisResult {
         }).collect()
     }
 
+    /// Every flagged epoch of every spell: satellite, spell_start (the spell's start), time, cn0,
+    /// offset_hz, range_offset_km (all as strings), in spell order
+    #[getter]
+    fn doppler_points(&self) -> Vec<HashMap<String, String>> {
+        self.inner.doppler.spells.iter().flat_map(|s| s.points.iter().map(move |p| {
+            let mut m = HashMap::new();
+            m.insert("satellite".to_string(), s.satellite.clone());
+            m.insert("spell_start".to_string(), s.start.clone());
+            m.insert("time".to_string(), p.time.clone());
+            m.insert("cn0".to_string(), format!("{:.1}", p.cn0));
+            m.insert("offset_hz".to_string(), format!("{:.0}", p.offset_hz));
+            m.insert("range_offset_km".to_string(), format!("{:.1}", p.range_offset_km));
+            m
+        })).collect()
+    }
+
     /// GPS navigation records dropped as counterfeit (all nine perturbation terms zero)
     #[getter]
     fn nav_records_dropped(&self) -> usize {
