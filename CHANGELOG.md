@@ -7,7 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [0.4.5] — 2026-11-27
+## [0.4.6] — 2026-11-29
+
+From the 2026 time-purity study (EuroVeil), which ran this test over 28,118 station-days.
+
+### Added
+- `result.doppler`: every GPS L1, Galileo E1 and non-GEO BeiDou B1I Doppler is compared with the real
+  satellite's (broadcast orbit, header position), epoch median removed. A signal over 100 Hz off (or with
+  the real satellite below −1°) whose pseudorange is also over 50 km off did not come from that satellite;
+  runs of two or more epochs are reported as spells with their Doppler and range offsets, C/N0 and the real
+  satellite's elevation. Epochs where 20 or more satellites are off at once are set aside as station or data
+  faults. Files whose Doppler does not fit a static receiver (p95 over 10 Hz), whose date fails the time
+  integrity check, or that have no Doppler are reported as not tested. Python: `result.doppler`,
+  `result.doppler_spells`.
+- `KeplerianEphemeris.health` (SV health, Galileo health bits, BeiDou SatH1). The Doppler check skips
+  unhealthy records: in the study they caused a quarter of all false flags (BeiDou C56 alone 32,094).
 
 From the 2026 time-purity study of the spoofed Sulina station (EuroVeil).
 

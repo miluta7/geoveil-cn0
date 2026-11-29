@@ -33,6 +33,8 @@ pub struct KeplerianEphemeris {
     pub omega_dot: f64,
     pub idot: f64,
     pub week: i32,
+    /// SV health (GPS, QZSS), SV health bits (Galileo) or SatH1 (BeiDou); 0 = healthy
+    pub health: f64,
 }
 
 /// GLONASS state vector ephemeris
@@ -254,8 +256,8 @@ fn parse_keplerian_ephemeris(lines: &[&str], sys: char, version: f64) -> Option<
     let l3 = lines[3];
     let l4 = lines[4];
     let l5 = lines[5];
-    let _l6 = lines[6];  // Reserved for additional fields
-    
+    let l6 = lines[6];
+
     let offset = if version >= 3.0 { 4 } else { 3 };
     
     Some(KeplerianEphemeris {
@@ -283,6 +285,7 @@ fn parse_keplerian_ephemeris(lines: &[&str], sys: char, version: f64) -> Option<
         omega_dot: get_field(l4, offset + 57),
         idot: get_field(l5, offset),
         week: get_field(l5, offset + 38) as i32,
+        health: get_field(l6, offset + 19),
     })
 }
 
@@ -374,6 +377,17 @@ pub fn compute_satellite_position(
     }
 }
 
+/// The GPS, QZSS, Galileo or BeiDou record `compute_satellite_position` uses for `sat_id` at `epoch`
+pub fn keplerian_record<'a>(nav_data: &'a NavigationData, sat_id: &str, epoch: &Epoch) -> Option<&'a KeplerianEphemeris> {
+    let map = match sat_id.chars().next()? {
+        'G' | 'J' => &nav_data.gps_ephemeris,
+        'E' => &nav_data.galileo_ephemeris,
+        'C' => &nav_data.beidou_ephemeris,
+        _ => return None,
+    };
+    find_closest_ephemeris(map.get(sat_id)?, epoch)
+}
+
 fn find_closest_ephemeris<'a>(ephs: &'a [KeplerianEphemeris], epoch: &Epoch) -> Option<&'a KeplerianEphemeris> {
     if ephs.is_empty() {
         return None;
@@ -421,7 +435,7 @@ const BDT_MINUS_GPST_S: f64 = -14.0;
 const GLONASS_SPAN_S: f64 = 4.0 * 3600.0;
 
 /// BeiDou GEO satellites: C01-C05 (BDS-2) and C59 onwards (BDS-3), as in RTKLIB
-fn bds_geo(sat_id: &str) -> bool {
+pub fn bds_geo(sat_id: &str) -> bool {
     sat_id.get(1..).and_then(|p| p.parse::<u32>().ok()).is_some_and(|p| p <= 5 || p >= 59)
 }
 
@@ -714,5 +728,6 @@ mod tests {
         let kept = &nav.gps_ephemeris["G01"];
         assert_eq!(kept.len(), 1);
         assert_eq!((kept[0].toc.day, kept[0].toc.hour), (31, 12), "the genuine record is kept");
+        assert_eq!(kept[0].health, 0.0, "SV health, orbit line 6");
     }
 }

@@ -22,8 +22,8 @@ try:
     # Test version
     ver = g.__version__
     print(f"Library version: {ver}")
-    assert ver == "0.4.5", f"Expected 0.4.5, got {ver}"
-    print("PASS: Version is 0.4.5")
+    assert ver == "0.4.6", f"Expected 0.4.6, got {ver}"
+    print("PASS: Version is 0.4.6")
 
     print("\nAll tests PASSED")
     sys.exit(0)

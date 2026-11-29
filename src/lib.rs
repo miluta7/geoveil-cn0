@@ -8,6 +8,7 @@
 //! - Satellite visibility prediction (expected vs observed)
 //! - CN0 statistics and timeseries
 //! - Anomaly detection (interference, jamming, spoofing indicators)
+//! - Non-authentic signals by Doppler and pseudorange against the real satellite
 //! - JSON export with proper string keys
 //!
 //! Author: Miluta Dulea-Flueras
@@ -19,6 +20,7 @@ pub mod navigation;
 pub mod tle;
 pub mod visibility;
 pub mod time_integrity;
+pub mod doppler;
 pub mod cn0;
 pub mod python;
 

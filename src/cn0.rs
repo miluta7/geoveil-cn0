@@ -39,6 +39,10 @@ impl CN0Analyzer {
         let now_jd = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs_f64() / 86400.0 + 2440587.5).unwrap_or(f64::MAX);
         result.time_integrity = crate::time_integrity::assess(&self.obs_data, now_jd);
+        result.doppler = match &self.nav_data {
+            Some(nav) => crate::doppler::assess(&self.obs_data, nav, &result.time_integrity),
+            None => DopplerCheck { verdict: "Not tested: no navigation data".into(), ..Default::default() },
+        };
 
         // Extract all CN0 observations
         let observations = self.extract_cn0_observations();

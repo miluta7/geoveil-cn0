@@ -431,6 +431,50 @@ pub struct AnalysisResult {
     pub spoofing_min_unexpected_count: f64,
     /// Whether the epoch times themselves are believable
     pub time_integrity: TimeIntegrity,
+    /// Signals whose Doppler and pseudorange do not fit the real satellite
+    pub doppler: DopplerCheck,
+}
+
+/// Measured Doppler against the real satellite (broadcast orbit, header position), per epoch,
+/// with the epoch median (receiver clock drift) removed. GPS L1, Galileo E1, BeiDou B1I; no
+/// GEO, GLONASS or QZSS. Method and thresholds of the 2026 time-purity study (28,118 station-days).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DopplerCheck {
+    /// Observations compared with the real satellite
+    pub tested: usize,
+    /// Doppler over 100 Hz off (or the real satellite below -1 deg) and pseudorange over 50 km off,
+    /// outside fault windows
+    pub flagged: usize,
+    /// Flags inside fault windows: 20 or more satellites off at once is a station or data fault
+    pub in_fault_windows: usize,
+    /// Fault windows as [start, end]
+    pub fault_windows: Vec<[String; 2]>,
+    /// Flagged runs of one satellite with at least two epochs
+    pub spells: Vec<DopplerSpell>,
+    /// Spread of the other observations about their epoch median, Hz (genuine: ~0.15 median, ~0.6 p95)
+    pub spread_median_hz: f64,
+    pub spread_p95_hz: f64,
+    /// False when the file was not tested, or its Doppler does not fit a static receiver
+    pub applicable: bool,
+    /// One-line summary
+    pub verdict: String,
+}
+
+/// A run of flagged epochs of one satellite
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DopplerSpell {
+    pub satellite: String,
+    pub start: String,
+    pub end: String,
+    pub epochs: usize,
+    /// Largest Doppler offset from the real satellite, Hz (signed)
+    pub max_offset_hz: f64,
+    /// Median pseudorange offset from the real satellite, km (signed)
+    pub range_offset_km: f64,
+    /// Median C/N0 of the flagged signal, dB-Hz (0 if none recorded)
+    pub cn0: f64,
+    /// Median elevation of the real satellite, degrees
+    pub real_elevation_deg: f64,
 }
 
 /// Plausibility of the epoch times. A receiver that follows a false time source, or
@@ -507,6 +551,7 @@ impl Default for AnalysisResult {
             spoofing_unexpected_threshold: 0.40,
             spoofing_min_unexpected_count: 8.0,
             time_integrity: TimeIntegrity::default(),
+            doppler: DopplerCheck::default(),
         }
     }
 }

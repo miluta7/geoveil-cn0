@@ -438,6 +438,44 @@ impl PyAnalysisResult {
         m
     }
 
+    /// Doppler and pseudorange against the real satellite: tested, flagged, in_fault_windows,
+    /// fault_windows ("start/end;..."), spells, spread_median_hz, spread_p95_hz, applicable, verdict
+    /// (all as strings; the spells themselves are in `doppler_spells`)
+    #[getter]
+    fn doppler(&self) -> HashMap<String, String> {
+        let d = &self.inner.doppler;
+        let mut m = HashMap::new();
+        m.insert("verdict".to_string(), d.verdict.clone());
+        m.insert("applicable".to_string(), d.applicable.to_string());
+        m.insert("tested".to_string(), d.tested.to_string());
+        m.insert("flagged".to_string(), d.flagged.to_string());
+        m.insert("in_fault_windows".to_string(), d.in_fault_windows.to_string());
+        m.insert("fault_windows".to_string(),
+                 d.fault_windows.iter().map(|w| format!("{}/{}", w[0], w[1])).collect::<Vec<_>>().join(";"));
+        m.insert("spells".to_string(), d.spells.len().to_string());
+        m.insert("spread_median_hz".to_string(), format!("{:.2}", d.spread_median_hz));
+        m.insert("spread_p95_hz".to_string(), format!("{:.2}", d.spread_p95_hz));
+        m
+    }
+
+    /// Flagged runs of one satellite: satellite, start, end, epochs, max_offset_hz,
+    /// range_offset_km, cn0, real_elevation_deg (all as strings)
+    #[getter]
+    fn doppler_spells(&self) -> Vec<HashMap<String, String>> {
+        self.inner.doppler.spells.iter().map(|s| {
+            let mut m = HashMap::new();
+            m.insert("satellite".to_string(), s.satellite.clone());
+            m.insert("start".to_string(), s.start.clone());
+            m.insert("end".to_string(), s.end.clone());
+            m.insert("epochs".to_string(), s.epochs.to_string());
+            m.insert("max_offset_hz".to_string(), format!("{:.0}", s.max_offset_hz));
+            m.insert("range_offset_km".to_string(), format!("{:.1}", s.range_offset_km));
+            m.insert("cn0".to_string(), format!("{:.1}", s.cn0));
+            m.insert("real_elevation_deg".to_string(), format!("{:.1}", s.real_elevation_deg));
+            m
+        }).collect()
+    }
+
     /// GPS navigation records dropped as counterfeit (all nine perturbation terms zero)
     #[getter]
     fn nav_records_dropped(&self) -> usize {
