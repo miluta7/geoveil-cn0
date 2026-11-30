@@ -434,7 +434,7 @@ dialog button { font: 650 0.8rem var(--f-display); background: var(--lb-fg); col
 <body>
 <header class="bar">
   <div class="wrap">
-    <a class="mark" href="#top"><b>geoveil-cn0</b><span class="chip">v0.4.8</span></a>
+    <a class="mark" href="#top"><b>geoveil-cn0</b><span class="chip">v0.4.9</span></a>
     <nav aria-label="Sections">
       <a href="#constellations">Signals</a>
       <a href="#quality">Quality</a>
@@ -588,7 +588,7 @@ dialog button { font: 650 0.8rem var(--f-display); background: var(--lb-fg); col
           <caption>From <code>result.doppler_spells</code>. Each row is one spell: a satellite's run of two or more flagged epochs. <code>result.doppler_points</code> gives every epoch.</caption>
         </table>
       </div>
-      <div class="callout"><span class="label">Also new in 0.4.3 – 0.4.8</span><p><b>Time integrity</b> flags data dated after its file was written or in the future, and tells a GPS week rollover from a false time source (<code>result.time_integrity</code>). <b>Broken navigation records</b>, GPS records with all nine perturbation terms zero that some merged BRDC files carry, are dropped before they corrupt skyplots and visibility. <b>BeiDou</b> GEO satellites use the BDS transformation and BeiDou time.</p></div>
+      <div class="callout"><span class="label">Also new in 0.4.3 – 0.4.9</span><p><b>Time integrity</b> flags data dated after its file was written or in the future, and tells a GPS week rollover from a false time source (<code>result.time_integrity</code>). <b>Broken navigation records</b>, GPS records with all nine perturbation terms zero that some merged BRDC files carry, are dropped before they corrupt skyplots and visibility. <b>BeiDou</b> GEO satellites use the BDS transformation and BeiDou time.</p></div>
       <div class="measure">
         <table>
           <thead><tr><th>Check</th><th>Signature</th><th>Default</th></tr></thead>
@@ -596,7 +596,7 @@ dialog button { font: 650 0.8rem var(--f-display); background: var(--lb-fg); col
             <tr><td>Jamming</td><td>Critical drops in &gt; 5 % of epochs, plus mean CN0 &lt; 35 dB-Hz or drops across constellations</td><td class="num">critical at interference_threshold_db = 6.0</td></tr>
             <tr><td>Interference</td><td>CN0 anomalies in &gt; 1 % of epochs, at least 3</td><td class="num">anomaly_sensitivity = 0.5</td></tr>
             <tr><td>Spoofing</td><td>Unexpected satellites against broadcast ephemeris, sustained over 5 minutes or above 60 %</td><td class="num">&gt; 40 % and &gt; 8 satellites</td></tr>
-            <tr><td>Doppler</td><td>Doppler off the real satellite's (epoch median removed), or the satellite below −1°, with the pseudorange also off, in 2 or more epochs. 20 or more satellites off at once is set aside as a station fault; unhealthy orbit records are skipped</td><td class="num">100 Hz and 50 km</td></tr>
+            <tr><td>Doppler</td><td>Doppler off the real satellite's (epoch median removed), or the satellite below −1°, with the pseudorange also off, in 2 or more epochs. 20 or more satellites off at once is set aside as a station fault; a satellite with an unhealthy orbit record is judged only within a minute of the spells of healthy ones (0.4.9)</td><td class="num">100 Hz and 50 km</td></tr>
           </tbody>
         </table>
       </div>
@@ -764,7 +764,7 @@ tracks = result.<span class="f">get_skyplot_data</span>()                <span c
   title   = {geoveil-cn0: High-performance GNSS signal quality analysis},
   author  = {Dulea-Flueras, Miluta},
   year    = {2026},
-  version = {0.4.8},
+  version = {0.4.9},
   publisher = {Zenodo},
   doi     = {10.5281/zenodo.24626488},
   url     = {https://github.com/miluta7/geoveil-cn0},
