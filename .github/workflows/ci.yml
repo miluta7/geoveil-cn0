@@ -45,9 +45,19 @@ jobs:
     strategy:
       matrix:
         # ubuntu-24.04, not -latest: Ubuntu 26.04 runners have no Python 3.9 (0.4.3 failed there)
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
         python-version: ['3.9', '3.10', '3.11', '3.12']
-        
+        include:
+          # macOS arm64 runners are scarce (0.5.0 waited hours for two of four): one job builds all four
+          # versions, so a release needs one macOS runner, not four
+          - os: macos-latest
+            label: all
+            python-version: |
+              3.9
+              3.10
+              3.11
+              3.12
+
     steps:
       - uses: actions/checkout@v7
       
@@ -66,16 +76,23 @@ jobs:
           manylinux: auto
           args: --release --strip -i python${{ matrix.python-version }}
           
-      - name: Build wheel (Windows/macOS)
-        if: runner.os != 'Linux'
+      - name: Build wheel (Windows)
+        if: runner.os == 'Windows'
         run: |
           pip install maturin
           maturin build --release --strip
-        
+
+      - name: Build wheels (macOS, all versions)
+        if: runner.os == 'macOS'
+        run: |
+          pip install maturin
+          maturin build --release --strip -i python3.9 python3.10 python3.11 python3.12
+          ls target/wheels
+
       - name: Upload wheel
         uses: actions/upload-artifact@v7
         with:
-          name: wheel-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: wheel-${{ matrix.os }}-py${{ matrix.label || matrix.python-version }}
           path: target/wheels/*.whl
 
   publish:
