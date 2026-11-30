@@ -208,7 +208,7 @@ Rating: **A** ≥ 90 · **B** ≥ 80 · **C** ≥ 70 · **D** ≥ 60 · **F** < 
 
 > **Time integrity** (0.4.5): `result.time_integrity` checks the epoch times themselves. Data that claims to be observed after the file was written (header `PGM / RUN BY / DATE`) or in the future is flagged; an offset of a whole number of 1024-week cycles is reported as a GPS week rollover (genuine signals, wrong receiver week, with the weeks to subtract), anything else as a false time source. It also counts backward and repeated epochs, gaps, event records and power-failure flags, and notes GLONASS declared in the header but never observed.
 
-> **Doppler check** (0.4.6): `result.doppler` compares every GPS L1, Galileo E1 and non-GEO BeiDou B1I Doppler with the real satellite's (broadcast orbit, header position), with the epoch median (receiver clock drift) removed. A signal over 100 Hz off whose pseudorange is also over 50 km off did not come from that satellite: a counterfeit or a relayed signal. Runs of two or more epochs are listed as spells in `result.doppler_spells`, and every flagged epoch with its C/N0 and offsets in `result.doppler_points` (0.4.7). Each spell also gives the real satellite's azimuth (`real_azimuth_deg`, 0.4.8) next to its elevation, for a skyplot. Genuine signals fit to about 0.15 Hz (p95 0.6 Hz). Epochs with 20 or more satellites off at once are set aside as station or data faults, and unhealthy orbit records are skipped. A clean result does not rule out a counterfeit that stays within 100 Hz of the real Doppler, or one generated for the station's own position.
+> **Doppler check** (0.4.6): `result.doppler` compares every GPS L1, Galileo E1 and non-GEO BeiDou B1I Doppler with the real satellite's (broadcast orbit, header position), with the epoch median (receiver clock drift) removed. A signal over 100 Hz off whose pseudorange is also over 50 km off did not come from that satellite: a counterfeit or a relayed signal. Runs of two or more epochs are listed as spells in `result.doppler_spells`, and every flagged epoch with its C/N0 and offsets in `result.doppler_points` (0.4.7). Each spell also gives the real satellite's azimuth (`real_azimuth_deg`, 0.4.8) next to its elevation, for a skyplot. Genuine signals fit to about 0.15 Hz (p95 0.6 Hz). Epochs with 20 or more satellites off at once are set aside as station or data faults, and a satellite whose orbit record is marked unhealthy is judged only next to the spells of healthy satellites (0.4.9; `unhealthy_record` in each spell). A clean result does not rule out a counterfeit that stays within 100 Hz of the real Doppler, or one generated for the station's own position.
 
 > **Counterfeit navigation records** (0.4.5): GPS records with an orbit and all nine perturbation terms exactly zero are dropped when a navigation file is read. Merged BRDC files carried them in 2025–2026 (35 % of the GPS records of BKG's merged file on 1 January 2026), with orbits up to 53,000 km off or the clock zeroed. `result.nav_records_dropped` reports how many.
 
@@ -306,7 +306,7 @@ If you use geoveil-cn0, please cite it through its Zenodo DOI, which covers all 
   title   = {geoveil-cn0: High-performance GNSS signal quality analysis},
   author  = {Dulea-Flueras, Miluta},
   year    = {2026},
-  version = {0.4.8},
+  version = {0.4.9},
   publisher = {Zenodo},
   doi     = {10.5281/zenodo.24626488},
   url     = {https://github.com/miluta7/geoveil-cn0},

@@ -6,8 +6,14 @@
 //! (the receiver's clock drift, common to all satellites). An observation is flagged when it is
 //! over 100 Hz off (or the real satellite is below -1 deg) and its pseudorange is over 50 km off.
 //! Genuine signals fit to 0.15 Hz median, 0.6 Hz p95. Method, thresholds and the two guards
-//! (unhealthy records skipped; 20 or more satellites off at once set aside as a station or data
-//! fault) are those of the 2026 EuroVeil time-purity study, 28,118 station-days.
+//! (unhealthy records kept out of the test; 20 or more satellites off at once set aside as a station
+//! or data fault) are those of the 2026 EuroVeil time-purity study, 28,118 station-days.
+//!
+//! A satellite whose broadcast record is marked unhealthy may have a wrong orbit (BeiDou C56 alone
+//! gave 32,094 false flags in the study), so it never shapes the epoch medians or the genuine spread.
+//! It is judged only next to the spells of healthy satellites, within a minute of them: a spoofer that
+//! fakes a whole sky also fakes the satellites the almanac marks unhealthy. One that is also off
+//! anywhere else has a wrong orbit, not a counterfeit, and is dropped.
 //!
 //! Blind spots: a signal within 100 Hz of the real Doppler (a capture starts there), a counterfeit
 //! made for this station's own position, epochs with fewer than 5 satellites, files without Doppler.
@@ -95,9 +101,9 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
     }
     let Some(t0) = obs.epochs.first().map(|e| e.epoch) else { return not("no epochs") };
 
-    let (mut tested, mut flags, mut spread) = (0, Vec::new(), Vec::new());
+    let (mut tested, mut flags, mut spread, mut sick_flags) = (0, Vec::new(), Vec::new(), Vec::new());
     for ep in &obs.epochs {
-        let mut row = Vec::new();
+        let (mut row, mut sick) = (Vec::new(), Vec::new());
         for (sat, so) in &ep.observations {
             let sys = sat.chars().next().unwrap_or(' ');
             let Some((dc, sc, cc, f)) = cols.get(&sys) else { continue };
@@ -105,14 +111,14 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
             if sys == 'C' && bds_geo(sat) {
                 continue;
             }
-            // an unhealthy or frozen record cannot judge a signal (C56 alone: 32,094 false flags)
-            let Some(rec) = keplerian_record(nav, sat, &ep.epoch).filter(|r| r.health == 0.0) else { continue };
+            let Some(rec) = keplerian_record(nav, sat, &ep.epoch) else { continue };
             let af = (rec.af0, rec.af1, rec.toc);
             let (Some(s0), Some(s1)) = (compute_satellite_position(nav, sat, &ep.epoch),
                                         compute_satellite_position(nav, sat, &shift(&ep.epoch, 1.0))) else { continue };
             let predicted = -(dist(&s1, &rx) - dist(&s0, &rx)) * f / C;
             let (az, el) = calculate_azel(&rx, &s0);
-            row.push(Seen {
+            // an unhealthy record may be frozen or wrong: kept apart, see the module note
+            (if rec.health == 0.0 { &mut row } else { &mut sick }).push(Seen {
                 sat: sat.clone(),
                 az,
                 el,
@@ -131,12 +137,13 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
         let prs: Vec<f64> = row.iter().filter_map(|o| o.pr).collect();
         let pm = (!prs.is_empty()).then(|| median(prs));
         let (t, iso) = (ep.epoch.diff_seconds(&t0), ep.epoch.to_iso_string());
-        for o in row {
+        for (healthy, o) in row.into_iter().map(|o| (true, o)).chain(sick.into_iter().map(|o| (false, o))) {
             let hz = o.hz - med;
             let pr = o.pr.zip(pm).map(|(p, m)| p - m);
             if (hz.abs() > DOPPLER_HZ || o.el < BELOW_HORIZON_DEG) && pr.is_some_and(|r| r.abs() > RANGE_M) {
-                flags.push(Flag { t, iso: iso.clone(), sat: o.sat, hz, pr_km: pr.unwrap_or(0.0) / 1000.0, cn0: o.cn0, az: o.az, el: o.el });
-            } else {
+                let f = Flag { t, iso: iso.clone(), sat: o.sat, hz, pr_km: pr.unwrap_or(0.0) / 1000.0, cn0: o.cn0, az: o.az, el: o.el };
+                if healthy { flags.push(f) } else { sick_flags.push(f) }
+            } else if healthy {
                 spread.push(hz.abs());
             }
         }
@@ -191,43 +198,16 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
     out.in_fault_windows = fault.len();
     out.flagged = kept.len();
 
-    // spells: runs of one satellite
-    let mut by_sat: HashMap<&str, Vec<&Flag>> = HashMap::new();
-    for f in &kept {
-        by_sat.entry(&f.sat).or_default().push(f);
-    }
-    for (sat, fs) in by_sat {
-        let mut start = 0;
-        for i in 1..=fs.len() {
-            if i < fs.len() && fs[i].t - fs[i - 1].t <= SPELL_GAP_S {
-                continue;
-            }
-            let run = &fs[start..i];
-            start = i;
-            if run.len() < 2 {
-                continue;
-            }
-            let cn0: Vec<f64> = run.iter().filter_map(|f| f.cn0).collect();
-            out.spells.push(DopplerSpell {
-                satellite: sat.to_string(),
-                start: run[0].iso.clone(),
-                end: run[run.len() - 1].iso.clone(),
-                epochs: run.len(),
-                max_offset_hz: run.iter().map(|f| f.hz).max_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(0.0).round(),
-                range_offset_km: (median(run.iter().map(|f| f.pr_km).collect()) * 10.0).round() / 10.0,
-                cn0: if cn0.is_empty() { 0.0 } else { median(cn0) },
-                real_elevation_deg: (median(run.iter().map(|f| f.el).collect()) * 10.0).round() / 10.0,
-                // the middle epoch's, not a median: a median of azimuths breaks where they wrap past north
-                real_azimuth_deg: (run[run.len() / 2].az * 10.0).round() / 10.0,
-                points: run.iter().map(|f| DopplerPoint {
-                    time: f.iso.clone(),
-                    cn0: f.cn0.unwrap_or(0.0),
-                    offset_hz: f.hz.round(),
-                    range_offset_km: (f.pr_km * 10.0).round() / 10.0,
-                }).collect(),
-            });
-        }
-    }
+    // spells: runs of one satellite; unhealthy records only next to the healthy spells
+    let healthy = runs(&kept);
+    let attack: Vec<f64> = healthy.iter().flatten().map(|f| f.t).collect();
+    let near = |t: f64| attack.iter().any(|a| (t - a).abs() <= WINDOW_S);
+    let sick: Vec<Flag> = sick_flags.into_iter().filter(|f| !sky_t.iter().any(|s| (f.t - s.0).abs() <= WINDOW_S)).collect();
+    let wrong_orbit: Vec<String> = sick.iter().filter(|f| !near(f.t)).map(|f| f.sat.clone()).collect();
+    let sick: Vec<Flag> = sick.into_iter().filter(|f| !wrong_orbit.contains(&f.sat)).collect();
+    out.flagged += sick.len();
+    let unhealthy = runs(&sick);
+    out.spells = healthy.iter().map(|r| spell(r, false)).chain(unhealthy.iter().map(|r| spell(r, true))).collect();
     out.spells.sort_by(|a, b| a.start.cmp(&b.start).then(a.satellite.cmp(&b.satellite)));
 
     let in_spells: usize = out.spells.iter().map(|s| s.epochs).sum();
@@ -236,8 +216,14 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
         let mut sats: Vec<&str> = out.spells.iter().map(|s| s.satellite.as_str()).collect();
         sats.sort_unstable();
         sats.dedup();
-        format!("Non-authentic signals: {} in {} ({}) do not fit the real satellite",
-                n(in_spells, "observation"), n(out.spells.len(), "spell"), sats.join(", "))
+        let mut sick: Vec<&str> = out.spells.iter().filter(|s| s.unhealthy_record).map(|s| s.satellite.as_str()).collect();
+        sick.sort_unstable();
+        sick.dedup();
+        format!("Non-authentic signals: {} in {} ({}) do not fit the real satellite{}",
+                n(in_spells, "observation"), n(out.spells.len(), "spell"), sats.join(", "),
+                if sick.is_empty() { String::new() } else {
+                    format!(" ({} marked unhealthy, judged next to the others)", sick.join(", "))
+                })
     } else if out.flagged > 0 {
         format!("No sustained non-authentic signal: {} off in {tested} tested", n(out.flagged, "isolated observation"))
     } else {
@@ -248,6 +234,51 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
                                 n(out.fault_windows.len(), "fault window"), n(out.in_fault_windows, "flag"));
     }
     out
+}
+
+/// Runs of one satellite's flags, two or more epochs, gaps up to `SPELL_GAP_S`. Flags are in time order.
+fn runs(flags: &[Flag]) -> Vec<Vec<&Flag>> {
+    let mut by_sat: HashMap<&str, Vec<&Flag>> = HashMap::new();
+    for f in flags {
+        by_sat.entry(&f.sat).or_default().push(f);
+    }
+    let mut out = Vec::new();
+    for fs in by_sat.into_values() {
+        let mut start = 0;
+        for i in 1..=fs.len() {
+            if i < fs.len() && fs[i].t - fs[i - 1].t <= SPELL_GAP_S {
+                continue;
+            }
+            if i - start >= 2 {
+                out.push(fs[start..i].to_vec());
+            }
+            start = i;
+        }
+    }
+    out
+}
+
+fn spell(run: &[&Flag], unhealthy_record: bool) -> DopplerSpell {
+    let cn0: Vec<f64> = run.iter().filter_map(|f| f.cn0).collect();
+    DopplerSpell {
+        satellite: run[0].sat.clone(),
+        start: run[0].iso.clone(),
+        end: run[run.len() - 1].iso.clone(),
+        epochs: run.len(),
+        max_offset_hz: run.iter().map(|f| f.hz).max_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(0.0).round(),
+        range_offset_km: (median(run.iter().map(|f| f.pr_km).collect()) * 10.0).round() / 10.0,
+        cn0: if cn0.is_empty() { 0.0 } else { median(cn0) },
+        real_elevation_deg: (median(run.iter().map(|f| f.el).collect()) * 10.0).round() / 10.0,
+        // the middle epoch's, not a median: a median of azimuths breaks where they wrap past north
+        real_azimuth_deg: (run[run.len() / 2].az * 10.0).round() / 10.0,
+        unhealthy_record,
+        points: run.iter().map(|f| DopplerPoint {
+            time: f.iso.clone(),
+            cn0: f.cn0.unwrap_or(0.0),
+            offset_hz: f.hz.round(),
+            range_offset_km: (f.pr_km * 10.0).round() / 10.0,
+        }).collect(),
+    }
 }
 
 #[cfg(test)]
@@ -304,7 +335,7 @@ mod tests {
     #[test]
     fn a_counterfeit_signal_is_flagged_and_genuine_ones_fit() {
         let (mut nav, rx) = sky(8, 0.03);
-        nav.gps_ephemeris.get_mut("G08").unwrap()[0].health = 63.0; // unhealthy: not tested
+        nav.gps_ephemeris.get_mut("G08").unwrap()[0].health = 63.0; // unhealthy and genuine: not tested, not flagged
         // G07 counterfeit: 300 Hz and 200 km off the real satellite
         let obs = observe(&nav, rx, 8, 4, |k| Some(if k == 6 { (300.0, 200_000.0) } else { (0.0, 0.0) }));
         let d = assess(&obs, &nav, &TimeIntegrity::default());
@@ -322,6 +353,39 @@ mod tests {
         assert!(s.points.windows(2).all(|w| w[0].time < w[1].time) && s.points[0].time == s.start);
         assert!(d.spread_p95_hz < 0.01, "genuine spread {}", d.spread_p95_hz);
         assert!(d.verdict.starts_with("Non-authentic signals: 4 observations in 1 spell (G07)"), "{}", d.verdict);
+    }
+
+    #[test]
+    fn an_unhealthy_satellite_is_judged_next_to_the_other_spells() {
+        let (mut nav, rx) = sky(8, 0.03);
+        nav.gps_ephemeris.get_mut("G08").unwrap()[0].health = 63.0;
+        // G07 (healthy) and G08 (unhealthy) both counterfeit, as when a spoofer fakes the whole almanac
+        let obs = observe(&nav, rx, 8, 4, |k| Some(match k { 6 => (300.0, 200_000.0), 7 => (-500.0, 300_000.0), _ => (0.0, 0.0) }));
+        let d = assess(&obs, &nav, &TimeIntegrity::default());
+        assert_eq!((d.tested, d.flagged, d.spells.len()), (28, 8, 2), "{}", d.verdict);
+        let s = d.spells.iter().find(|s| s.satellite == "G08").unwrap();
+        assert!(s.unhealthy_record && s.epochs == 4 && s.max_offset_hz == -500.0, "{s:?}");
+        assert!(!d.spells.iter().find(|s| s.satellite == "G07").unwrap().unhealthy_record);
+        assert!(d.verdict.ends_with("(G08 marked unhealthy, judged next to the others)"), "{}", d.verdict);
+    }
+
+    #[test]
+    fn an_unhealthy_satellite_off_on_its_own_has_a_wrong_orbit() {
+        let (mut nav, rx) = sky(8, 0.03);
+        nav.gps_ephemeris.get_mut("G08").unwrap()[0].health = 63.0;
+        // only G08 is off: its record is wrong, nothing is counterfeit
+        let obs = observe(&nav, rx, 8, 4, |k| Some(if k == 7 { (-500.0, 300_000.0) } else { (0.0, 0.0) }));
+        let d = assess(&obs, &nav, &TimeIntegrity::default());
+        assert_eq!((d.flagged, d.spells.len()), (0, 0), "{}", d.verdict);
+        // off all along, it stays out even while G07 is counterfeit (12:04 to 12:05:30)
+        let mut obs = observe(&nav, rx, 8, 12, |k| Some(if k == 7 { (-500.0, 300_000.0) } else { (0.0, 0.0) }));
+        for ep in obs.epochs.iter_mut().skip(8) {
+            let g07 = ep.observations.get_mut("G07").unwrap();
+            g07.values.get_mut("D1C").unwrap().value += 300.0;
+            g07.values.get_mut("C1C").unwrap().value += 200_000.0;
+        }
+        let d = assess(&obs, &nav, &TimeIntegrity::default());
+        assert_eq!(d.spells.iter().map(|s| s.satellite.as_str()).collect::<Vec<_>>(), ["G07"], "{}", d.verdict);
     }
 
     #[test]

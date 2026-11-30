@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.4.9] — 2026-11-30
+
+### Fixed
+- The Doppler check no longer misses counterfeits of satellites whose broadcast record is marked
+  unhealthy. These records were skipped entirely, so a spoofer that fakes the whole almanac, unhealthy
+  satellites included, left those signals untested. They are now judged within a minute of the spells of
+  healthy satellites; one that is also off anywhere else has a wrong orbit and is dropped, so a frozen or
+  wrong record still causes no false flags. They never shape the epoch medians or the genuine spread.
+
+### Added
+- `DopplerSpell.unhealthy_record` (Python: in `result.doppler_spells`) marks these spells.
+
 ## [0.4.8] — 2026-11-30
 
 ### Added

@@ -477,6 +477,9 @@ pub struct DopplerSpell {
     pub real_elevation_deg: f64,
     /// Azimuth of the real satellite at the spell's middle epoch, degrees from north
     pub real_azimuth_deg: f64,
+    /// The real satellite's broadcast record was marked unhealthy: judged only next to the spells
+    /// of healthy satellites (an unhealthy record may carry a wrong orbit)
+    pub unhealthy_record: bool,
     /// Every flagged epoch of the spell, in time order
     pub points: Vec<DopplerPoint>,
 }

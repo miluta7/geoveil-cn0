@@ -459,7 +459,7 @@ impl PyAnalysisResult {
     }
 
     /// Flagged runs of one satellite: satellite, start, end, epochs, max_offset_hz,
-    /// range_offset_km, cn0, real_elevation_deg, real_azimuth_deg (all as strings)
+    /// range_offset_km, cn0, real_elevation_deg, real_azimuth_deg, unhealthy_record (all as strings)
     #[getter]
     fn doppler_spells(&self) -> Vec<HashMap<String, String>> {
         self.inner.doppler.spells.iter().map(|s| {
@@ -473,6 +473,7 @@ impl PyAnalysisResult {
             m.insert("cn0".to_string(), format!("{:.1}", s.cn0));
             m.insert("real_elevation_deg".to_string(), format!("{:.1}", s.real_elevation_deg));
             m.insert("real_azimuth_deg".to_string(), format!("{:.1}", s.real_azimuth_deg));
+            m.insert("unhealthy_record".to_string(), s.unhealthy_record.to_string());
             m
         }).collect()
     }
