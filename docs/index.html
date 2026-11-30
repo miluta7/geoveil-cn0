@@ -434,7 +434,7 @@ dialog button { font: 650 0.8rem var(--f-display); background: var(--lb-fg); col
 <body>
 <header class="bar">
   <div class="wrap">
-    <a class="mark" href="#top"><b>geoveil-cn0</b><span class="chip">v0.4.9</span></a>
+    <a class="mark" href="#top"><b>geoveil-cn0</b><span class="chip">v0.5.0</span></a>
     <nav aria-label="Sections">
       <a href="#constellations">Signals</a>
       <a href="#quality">Quality</a>
@@ -588,7 +588,7 @@ dialog button { font: 650 0.8rem var(--f-display); background: var(--lb-fg); col
           <caption>From <code>result.doppler_spells</code>. Each row is one spell: a satellite's run of two or more flagged epochs. <code>result.doppler_points</code> gives every epoch.</caption>
         </table>
       </div>
-      <div class="callout"><span class="label">Also new in 0.4.3 – 0.4.9</span><p><b>Time integrity</b> flags data dated after its file was written or in the future, and tells a GPS week rollover from a false time source (<code>result.time_integrity</code>). <b>Broken navigation records</b>, GPS records with all nine perturbation terms zero that some merged BRDC files carry, are dropped before they corrupt skyplots and visibility. <b>BeiDou</b> GEO satellites use the BDS transformation and BeiDou time.</p></div>
+      <div class="callout"><span class="label">Also new in 0.4.3 – 0.5.0</span><p><b>Time integrity</b> flags data dated after its file was written or in the future, and tells a GPS week rollover from a false time source (<code>result.time_integrity</code>). <b>Broken navigation records</b>, GPS records with all nine perturbation terms zero that some merged BRDC files carry, are dropped before they corrupt skyplots and visibility. <b>BeiDou</b> GEO satellites use the BDS transformation and BeiDou time. <b>RINEX 3.04 files that list the channel number X1</b>, as Septentrio receivers write them, are read column for column (0.5.0).</p></div>
       <div class="measure">
         <table>
           <thead><tr><th>Check</th><th>Signature</th><th>Default</th></tr></thead>
@@ -764,7 +764,7 @@ tracks = result.<span class="f">get_skyplot_data</span>()                <span c
   title   = {geoveil-cn0: High-performance GNSS signal quality analysis},
   author  = {Dulea-Flueras, Miluta},
   year    = {2026},
-  version = {0.4.9},
+  version = {0.5.0},
   publisher = {Zenodo},
   doi     = {10.5281/zenodo.24626488},
   url     = {https://github.com/miluta7/geoveil-cn0},
