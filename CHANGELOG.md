@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.4.8] — 2026-11-30
+
+### Added
+- `DopplerSpell.real_azimuth_deg` (Python: in `result.doppler_spells`): the real satellite's azimuth at the
+  spell's middle epoch, next to its elevation. A spell can now be drawn on a skyplot where the real satellite
+  was, including below the horizon, where the satellite has no track of its own.
+
 ## [0.4.7] — 2026-11-30
 
 ### Added

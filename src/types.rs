@@ -475,6 +475,8 @@ pub struct DopplerSpell {
     pub cn0: f64,
     /// Median elevation of the real satellite, degrees
     pub real_elevation_deg: f64,
+    /// Azimuth of the real satellite at the spell's middle epoch, degrees from north
+    pub real_azimuth_deg: f64,
     /// Every flagged epoch of the spell, in time order
     pub points: Vec<DopplerPoint>,
 }

@@ -71,8 +71,8 @@ fn range_residual(nav: &NavigationData, sat: &str, t: &Epoch, af: (f64, f64, Epo
     Some(p - dist(&s, rx) + C * (af.0 + af.1 * tx.diff_seconds(&af.2)))
 }
 
-struct Seen { sat: String, el: f64, cn0: Option<f64>, hz: f64, pr: Option<f64> }
-struct Flag { t: f64, iso: String, sat: String, hz: f64, pr_km: f64, cn0: Option<f64>, el: f64 }
+struct Seen { sat: String, az: f64, el: f64, cn0: Option<f64>, hz: f64, pr: Option<f64> }
+struct Flag { t: f64, iso: String, sat: String, hz: f64, pr_km: f64, cn0: Option<f64>, az: f64, el: f64 }
 
 /// Compare every GPS, Galileo and non-GEO BeiDou Doppler of `obs` with the real satellite
 pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) -> DopplerCheck {
@@ -111,9 +111,11 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
             let (Some(s0), Some(s1)) = (compute_satellite_position(nav, sat, &ep.epoch),
                                         compute_satellite_position(nav, sat, &shift(&ep.epoch, 1.0))) else { continue };
             let predicted = -(dist(&s1, &rx) - dist(&s0, &rx)) * f / C;
+            let (az, el) = calculate_azel(&rx, &s0);
             row.push(Seen {
                 sat: sat.clone(),
-                el: calculate_azel(&rx, &s0).1,
+                az,
+                el,
                 cn0: sc.as_ref().and_then(|c| so.values.get(c)).map(|v| v.value),
                 hz: d.value - predicted,
                 pr: cc.as_ref().and_then(|c| so.values.get(c))
@@ -133,7 +135,7 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
             let hz = o.hz - med;
             let pr = o.pr.zip(pm).map(|(p, m)| p - m);
             if (hz.abs() > DOPPLER_HZ || o.el < BELOW_HORIZON_DEG) && pr.is_some_and(|r| r.abs() > RANGE_M) {
-                flags.push(Flag { t, iso: iso.clone(), sat: o.sat, hz, pr_km: pr.unwrap_or(0.0) / 1000.0, cn0: o.cn0, el: o.el });
+                flags.push(Flag { t, iso: iso.clone(), sat: o.sat, hz, pr_km: pr.unwrap_or(0.0) / 1000.0, cn0: o.cn0, az: o.az, el: o.el });
             } else {
                 spread.push(hz.abs());
             }
@@ -215,6 +217,8 @@ pub fn assess(obs: &RinexObsData, nav: &NavigationData, time: &TimeIntegrity) ->
                 range_offset_km: (median(run.iter().map(|f| f.pr_km).collect()) * 10.0).round() / 10.0,
                 cn0: if cn0.is_empty() { 0.0 } else { median(cn0) },
                 real_elevation_deg: (median(run.iter().map(|f| f.el).collect()) * 10.0).round() / 10.0,
+                // the middle epoch's, not a median: a median of azimuths breaks where they wrap past north
+                real_azimuth_deg: (run[run.len() / 2].az * 10.0).round() / 10.0,
                 points: run.iter().map(|f| DopplerPoint {
                     time: f.iso.clone(),
                     cn0: f.cn0.unwrap_or(0.0),
@@ -312,6 +316,7 @@ mod tests {
         assert_eq!((s.satellite.as_str(), s.epochs, s.max_offset_hz), ("G07", 4, 300.0));
         assert!((s.range_offset_km - 200.0).abs() < 1.0, "{}", s.range_offset_km);
         assert!(s.real_elevation_deg > 60.0 && s.cn0 == 45.0);
+        assert!((0.0..360.0).contains(&s.real_azimuth_deg), "{}", s.real_azimuth_deg);
         assert_eq!(s.points.len(), 4);
         assert!(s.points.iter().all(|p| p.cn0 == 45.0 && p.offset_hz == 300.0 && (p.range_offset_km - 200.0).abs() < 1.0));
         assert!(s.points.windows(2).all(|w| w[0].time < w[1].time) && s.points[0].time == s.start);
