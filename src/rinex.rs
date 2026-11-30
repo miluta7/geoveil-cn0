@@ -144,7 +144,9 @@ fn parse_obs_types_v3(line: &str, obs_types: &mut HashMap<String, Vec<String>>, 
     
     let types: Vec<String> = types_part
         .split_whitespace()
-        .filter(|s| s.len() >= 3 && s.chars().next().map(|c| c.is_alphabetic()).unwrap_or(false))
+        // two characters too: the channel number X1 (RINEX 3.04) has a blank attribute, and dropping it would
+        // read every value of the line one column to the left
+        .filter(|s| s.len() >= 2 && s.chars().next().map(|c| c.is_alphabetic()).unwrap_or(false))
         .map(|s| s.to_string())
         .collect();
     
@@ -541,6 +543,23 @@ mod tests {
         assert_eq!(data.marker_name, "BOR1");
         assert_eq!(ascii_text("Łó".as_bytes()), "????");
         assert_eq!(ascii_text(&[0xB3, b'A']), "?A"); // Latin-1 byte, not valid UTF-8
+    }
+
+    #[test]
+    fn the_channel_number_x1_keeps_the_columns_in_place() {
+        // Septentrio PolaRx5 files of EPN's Greenland stations (SCOR 30 Nov 2026 14:45) list X1 first; it was
+        // dropped from the header, so S1C was read from D1C's column and D1C from L1C's
+        let h = |text: &str, label: &str| format!("{text:<60}{label}\n");
+        let mut f = String::new();
+        f += &h("     3.04           OBSERVATION DATA    M", "RINEX VERSION / TYPE");
+        f += &h("G    5 X1  C1C L1C D1C S1C", "SYS / # / OBS TYPES");
+        f += &h("", "END OF HEADER");
+        f += "> 2026 11 30 14 45  0.0000000  0  1\n";
+        f += &format!("G13{:14.3}  {:14.3}  {:14.3}  {:14.3}  {:14.3}  \n", 1.0, 22560733.090, 118557473.832, -3204.352, 44.118);
+        let data = parse_rinex_obs(f.as_bytes(), "scor.rnx").unwrap();
+        assert_eq!(data.obs_types["G"], ["X1", "C1C", "L1C", "D1C", "S1C"]);
+        let v = &data.epochs[0].observations["G13"].values;
+        assert_eq!((v["D1C"].value, v["S1C"].value), (-3204.352, 44.118));
     }
 
     #[test]

@@ -306,7 +306,7 @@ If you use geoveil-cn0, please cite it through its Zenodo DOI, which covers all 
   title   = {geoveil-cn0: High-performance GNSS signal quality analysis},
   author  = {Dulea-Flueras, Miluta},
   year    = {2026},
-  version = {0.4.9},
+  version = {0.5.0},
   publisher = {Zenodo},
   doi     = {10.5281/zenodo.24626488},
   url     = {https://github.com/miluta7/geoveil-cn0},

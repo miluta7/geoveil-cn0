@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-11-30
+
+The Doppler check of 0.4.6–0.4.9 (counterfeit signals, their per-epoch C/N0, the real satellite's position,
+unhealthy records) and the time integrity check, with this reader fix, make a new minor version.
+
+### Fixed
+- RINEX 3 files that list the channel number `X1` (RINEX 3.04, for example Septentrio PolaRx5) were read one
+  column off. `X1` has a blank attribute, so the header reader dropped it as too short, while its value stayed
+  first in every data line: C1C was read from X1, L1C from C1C, D1C from L1C and S1C from D1C. Such files showed
+  a flat 30 dB-Hz C/N0, a quality score near 30, and a Doppler check that was "Not applicable". Two-character
+  observation codes are now kept.
+
 ## [0.4.9] — 2026-11-30
 
 ### Fixed
